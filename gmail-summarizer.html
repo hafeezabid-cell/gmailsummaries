@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f172a">
+<title>Gmail Summarizer</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: 'Sora', sans-serif; background: #0f172a; color: #e2e8f0; min-height: 100vh; padding-bottom: 40px; }
+  body::before { content: ''; position: fixed; top: -100px; right: -100px; width: 400px; height: 400px; background: radial-gradient(circle, rgba(99,102,241,0.15) 0%, transparent 70%); pointer-events: none; z-index: 0; }
+
+  .wrap { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; padding: 0 20px 40px; }
+
+  header { padding: 40px 0 28px; text-align: center; }
+  .logo-icon { font-size: 44px; margin-bottom: 12px; display: block; }
+  h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.5px; }
+  h1 span { color: #818cf8; }
+  .subtitle { color: #64748b; font-size: 14px; margin-top: 6px; }
+
+  .card { background: rgba(30,41,59,0.8); border: 1px solid rgba(255,255,255,0.07); border-radius: 20px; padding: 20px; margin-bottom: 16px; }
+
+  .label { font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: #818cf8; margin-bottom: 12px; }
+
+  input[type="password"] {
+    width: 100%; background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 12px; padding: 14px; color: #e2e8f0;
+    font-family: 'Sora', sans-serif; font-size: 14px; outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus { border-color: rgba(129,140,248,0.5); }
+  input::placeholder { color: #475569; }
+
+  .btn {
+    width: 100%; padding: 16px; border: none; border-radius: 14px;
+    color: white; font-family: 'Sora', sans-serif; font-size: 16px; font-weight: 600;
+    cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 10px;
+    margin-bottom: 12px;
+  }
+  .btn-primary { background: linear-gradient(135deg, #6366f1, #8b5cf6); box-shadow: 0 4px 24px rgba(99,102,241,0.3); }
+  .btn-primary:hover { transform: translateY(-2px); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .btn-secondary { background: rgba(129,140,248,0.1); border: 1px solid rgba(129,140,248,0.25); color: #818cf8; font-size: 14px; }
+
+  /* EMAIL CARDS */
+  .email-card { background: rgba(15,23,42,0.6); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; padding: 16px; margin-bottom: 10px; cursor: pointer; transition: all 0.2s; }
+  .email-card:hover { border-color: rgba(129,140,248,0.3); }
+  .email-card.unread { border-left: 3px solid #818cf8; }
+  .email-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+  .email-from { font-weight: 600; font-size: 14px; }
+  .email-time { font-size: 11px; color: #475569; flex-shrink: 0; margin-left: 8px; }
+  .email-subject { font-size: 13px; color: #94a3b8; margin-bottom: 10px; }
+  .email-card.unread .email-subject { color: #e2e8f0; }
+
+  .summarize-btn { padding: 8px 14px; border-radius: 8px; border: 1px solid rgba(129,140,248,0.25); background: rgba(129,140,248,0.08); color: #818cf8; font-size: 12px; cursor: pointer; font-family: 'Sora', sans-serif; transition: all 0.2s; }
+  .summarize-btn:hover { background: rgba(129,140,248,0.2); }
+
+  .summary-box { margin-top: 12px; background: rgba(16,185,129,0.05); border: 1px solid rgba(16,185,129,0.2); border-radius: 12px; padding: 14px; display: none; animation: fadeUp 0.3s ease; }
+  .summary-box.show { display: block; }
+  .summary-label { font-size: 10px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: #10b981; margin-bottom: 8px; }
+  .summary-text { font-size: 13px; line-height: 1.7; color: #cbd5e1; }
+  .summary-copy { margin-top: 10px; padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(16,185,129,0.2); background: transparent; color: #10b981; font-size: 12px; cursor: pointer; font-family: 'Sora', sans-serif; }
+
+  /* DIGEST */
+  .digest-box { background: rgba(30,41,59,0.9); border: 1px solid rgba(129,140,248,0.2); border-radius: 16px; padding: 20px; margin-top: 8px; display: none; animation: fadeUp 0.4s ease; }
+  .digest-box.show { display: block; }
+  .digest-title { font-size: 16px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .digest-text { font-size: 13px; line-height: 1.8; color: #cbd5e1; }
+  .digest-text strong { color: #e2e8f0; }
+
+  /* STATS */
+  .stats { display: flex; gap: 10px; margin-bottom: 16px; }
+  .stat { flex: 1; background: rgba(30,41,59,0.6); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; padding: 14px 10px; text-align: center; }
+  .stat-num { font-size: 22px; font-weight: 600; color: #818cf8; }
+  .stat-lbl { font-size: 10px; color: #475569; margin-top: 2px; text-transform: uppercase; letter-spacing: 1px; }
+
+  /* LOADING */
+  .skeleton { background: linear-gradient(90deg, rgba(30,41,59,0.8) 25%, rgba(51,65,85,0.5) 50%, rgba(30,41,59,0.8) 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite; border-radius: 8px; height: 12px; margin-bottom: 8px; }
+
+  .spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
+
+  .toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1e293b; border: 1px solid rgba(16,185,129,0.3); color: #10b981; border-radius: 100px; padding: 10px 20px; font-size: 13px; z-index: 999; transition: transform 0.3s; white-space: nowrap; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.error { border-color: rgba(248,113,113,0.3); color: #f87171; }
+
+  .hidden { display: none; }
+
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="logo-icon">✉️</span>
+    <h1>Gmail <span>Summarizer</span></h1>
+    <p class="subtitle">Your emails, instantly summarized by AI</p>
+  </header>
+
+  <!-- STEP 1: API KEY -->
+  <div id="setup-screen">
+    <div class="card">
+      <div class="label">Enter your Claude API Key</div>
+      <input type="password" id="api-key-input" placeholder="sk-ant-api03-..." />
+      <div style="font-size:12px; color:#475569; margin-top:8px;">
+        Get a free key at <a href="https://console.anthropic.com" target="_blank" style="color:#818cf8;">console.anthropic.com</a>
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="startApp()">
+      <span>🔗</span> Connect to Gmail
+    </button>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="main-screen" class="hidden">
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat"><div class="stat-num" id="stat-total">0</div><div class="stat-lbl">Total</div></div>
+      <div class="stat"><div class="stat-num" id="stat-unread">0</div><div class="stat-lbl">Unread</div></div>
+      <div class="stat"><div class="stat-num" id="stat-today">0</div><div class="stat-lbl">Today</div></div>
+    </div>
+
+    <!-- Actions -->
+    <button class="btn btn-primary" id="summarize-all-btn" onclick="summarizeAll()">
+      <span>✨</span> Summarize All Emails
+    </button>
+    <button class="btn btn-secondary" id="digest-btn" onclick="generateDigest()">
+      📋 Generate Daily Digest
+    </button>
+
+    <!-- Digest -->
+    <div class="digest-box" id="digest-box">
+      <div class="digest-title">📋 Your Daily Digest</div>
+      <div class="digest-text" id="digest-text"></div>
+      <button class="summary-copy" onclick="copyText(document.getElementById('digest-text').innerText)" style="margin-top:14px;">📋 Copy Digest</button>
+    </div>
+
+    <!-- Email List -->
+    <div style="margin-top:8px;">
+      <div style="font-size:11px; font-weight:600; letter-spacing:2px; text-transform:uppercase; color:#475569; margin-bottom:12px;" id="email-count"></div>
+      <div id="email-list"></div>
+    </div>
+
+    <button class="btn btn-secondary" onclick="signOut()" style="margin-top:8px; opacity:0.5;">Sign Out</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- Google Identity Services -->
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+  const CLIENT_ID = '163178081688-lt84dln77e3nqs7m532vg3vqur8ck348.apps.googleusercontent.com';
+  let apiKey = localStorage.getItem('claude_key') || '';
+  let accessToken = sessionStorage.getItem('gmail_token') || '';
+  let emails = [];
+  let summaries = {};
+
+  // Init
+  window.onload = () => {
+    if (apiKey) document.getElementById('api-key-input').value = apiKey;
+    if (apiKey && accessToken) { showMain(); fetchEmails(); }
+  };
+
+  function startApp() {
+    const key = document.getElementById('api-key-input').value.trim();
+    if (!key) { showToast('Please enter your API key', 'error'); return; }
+    apiKey = key;
+    localStorage.setItem('claude_key', key);
+    connectGmail();
+  }
+
+  function connectGmail() {
+    // Wait for Google to load
+    if (!window.google) { setTimeout(connectGmail, 500); return; }
+    const client = google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID,
+      scope: 'https://www.googleapis.com/auth/gmail.readonly',
+      callback: (res) => {
+        if (res.access_token) {
+          accessToken = res.access_token;
+          sessionStorage.setItem('gmail_token', accessToken);
+          showMain();
+          fetchEmails();
+        } else {
+          showToast('Login failed — try again', 'error');
+        }
+      }
+    });
+    client.requestAccessToken();
+  }
+
+  function showMain() {
+    document.getElementById('setup-screen').classList.add('hidden');
+    document.getElementById('main-screen').classList.remove('hidden');
+  }
+
+  // FETCH EMAILS
+  async function fetchEmails() {
+    document.getElementById('email-list').innerHTML = `
+      ${[...Array(4)].map(() => `<div class="email-card"><div class="skeleton" style="width:40%;"></div><div class="skeleton" style="width:70%;"></div></div>`).join('')}`;
+
+    try {
+      const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=20&q=in:inbox', {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+      const data = await res.json();
+      if (!data.messages) { document.getElementById('email-list').innerHTML = '<div style="text-align:center;padding:40px;color:#475569;">No emails found</div>'; return; }
+
+      const details = await Promise.all(data.messages.map(m =>
+        fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`, {
+          headers: { Authorization: `Bearer ${accessToken}` }
+        }).then(r => r.json())
+      ));
+
+      emails = details.map(m => {
+        const h = m.payload?.headers || [];
+        const get = n => h.find(x => x.name === n)?.value || '';
+        const from = get('From');
+        const name = from.match(/^"?([^"<]+)"?\s*</)?.[1]?.trim() || from.split('@')[0];
+        const date = new Date(get('Date'));
+        const now = new Date();
+        const isToday = date.toDateString() === now.toDateString();
+        return {
+          id: m.id,
+          from: name || 'Unknown',
+          subject: get('Subject') || '(no subject)',
+          date, isToday,
+          unread: (m.labelIds||[]).includes('UNREAD'),
+          snippet: m.snippet || '',
+          timeStr: isToday ? date.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'}) : date.toLocaleDateString('en-US',{month:'short',day:'numeric'})
+        };
+      });
+
+      document.getElementById('stat-total').textContent = emails.length;
+      document.getElementById('stat-unread').textContent = emails.filter(e=>e.unread).length;
+      document.getElementById('stat-today').textContent = emails.filter(e=>e.isToday).length;
+      document.getElementById('email-count').textContent = `${emails.length} emails`;
+      renderEmails();
+    } catch(e) {
+      showToast('Failed to load emails', 'error');
+      console.error(e);
+    }
+  }
+
+  function renderEmails() {
+    document.getElementById('email-list').innerHTML = emails.map(e => `
+      <div class="email-card ${e.unread?'unread':''}" id="card-${e.id}">
+        <div class="email-top">
+          <div class="email-from">${esc(e.from)}</div>
+          <div class="email-time">${e.timeStr}</div>
+        </div>
+        <div class="email-subject">${esc(e.subject)}</div>
+        <button class="summarize-btn" onclick="summarizeOne('${e.id}')">✨ Summarize</button>
+        <div class="summary-box ${summaries[e.id]?'show':''}" id="summary-${e.id}">
+          <div class="summary-label">✨ AI Summary</div>
+          <div class="summary-text">${summaries[e.id]||''}</div>
+          ${summaries[e.id] ? `<button class="summary-copy" onclick="copyText(\`${summaries[e.id].replace(/`/g,'\\`')}\`)">📋 Copy</button>` : ''}
+        </div>
+      </div>`).join('');
+  }
+
+  async function summarizeOne(id) {
+    const email = emails.find(e => e.id === id);
+    if (!email) return;
+    const box = document.getElementById(`summary-${id}`);
+    box.classList.add('show');
+    box.innerHTML = `<div class="summary-label">✨ AI Summary</div><div class="skeleton wide"></div><div class="skeleton" style="width:60%"></div>`;
+
+    try {
+      // Try to get full body
+      let body = email.snippet;
+      try {
+        const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`, { headers: { Authorization: `Bearer ${accessToken}` } });
+        const d = await r.json();
+        body = extractBody(d.payload) || email.snippet;
+      } catch {}
+
+      const summary = await callClaude(`Summarize this email in 3-4 sentences. Mention who it's from, what it's about, and any action needed.\n\nFrom: ${email.from}\nSubject: ${email.subject}\n\n${body.substring(0,2000)}`);
+      summaries[id] = summary;
+      box.innerHTML = `<div class="summary-label">✨ AI Summary</div><div class="summary-text">${summary}</div><button class="summary-copy" onclick="copyText(\`${summary.replace(/`/g,'\\`')}\`)">📋 Copy</button>`;
+    } catch(e) {
+      box.innerHTML = `<div class="summary-text" style="color:#f87171">Failed — check your API key</div>`;
+    }
+  }
+
+  async function summarizeAll() {
+    const btn = document.getElementById('summarize-all-btn');
+    btn.disabled = true;
+    for (let i = 0; i < emails.length; i++) {
+      btn.innerHTML = `<div class="spinner"></div> ${i+1}/${emails.length} emails...`;
+      if (!summaries[emails[i].id]) await summarizeOne(emails[i].id);
+    }
+    btn.disabled = false;
+    btn.innerHTML = '<span>✨</span> Summarize All Emails';
+    showToast('All emails summarized!', '');
+  }
+
+  async function generateDigest() {
+    if (!emails.length) { showToast('Load emails first', 'error'); return; }
+    const btn = document.getElementById('digest-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<div class="spinner"></div> Generating...';
+    const box = document.getElementById('digest-box');
+    const textEl = document.getElementById('digest-text');
+    box.classList.add('show');
+    textEl.innerHTML = '<div class="skeleton wide"></div><div class="skeleton" style="width:80%"></div><div class="skeleton" style="width:60%"></div>';
+
+    const list = emails.slice(0,15).map(e => `- From: ${e.from} | Subject: ${e.subject} | ${e.snippet?.substring(0,100)}`).join('\n');
+    const today = new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+
+    try {
+      const digest = await callClaude(`Create a short daily email digest for ${today}.\n\nEmails:\n${list}\n\nWrite:\n1. One sentence overview of the inbox\n2. Top 3 most important emails and why\n3. Any urgent action items\n\nBe brief and clear. Use **bold** for important things.`);
+      textEl.innerHTML = digest.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>');
+      showToast('Digest ready!', '');
+    } catch {
+      textEl.innerHTML = '<span style="color:#f87171">Failed — check your API key</span>';
+    }
+    btn.disabled = false;
+    btn.innerHTML = '📋 Generate Daily Digest';
+  }
+
+  async function callClaude(prompt) {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({ model: 'claude-opus-4-6', max_tokens: 500, messages: [{ role: 'user', content: prompt }] })
+    });
+    if (!res.ok) throw new Error('API error');
+    const d = await res.json();
+    return d.content[0].text;
+  }
+
+  function extractBody(payload) {
+    if (!payload) return '';
+    if (payload.body?.data) return atob(payload.body.data.replace(/-/g,'+').replace(/_/g,'/'));
+    if (payload.parts) {
+      for (const p of payload.parts) {
+        if (p.mimeType === 'text/plain' && p.body?.data) return atob(p.body.data.replace(/-/g,'+').replace(/_/g,'/'));
+      }
+      for (const p of payload.parts) { const b = extractBody(p); if (b) return b; }
+    }
+    return '';
+  }
+
+  function signOut() {
+    sessionStorage.removeItem('gmail_token');
+    accessToken = '';
+    emails = [];
+    summaries = {};
+    document.getElementById('main-screen').classList.add('hidden');
+    document.getElementById('setup-screen').classList.remove('hidden');
+  }
+
+  function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function copyText(t) { navigator.clipboard.writeText(t).then(() => showToast('Copied!','')).catch(()=>{}); }
+
+  let toastTimer;
+  function showToast(msg, type) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.className = `toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+  }
+</script>
+</body>
+</html>
